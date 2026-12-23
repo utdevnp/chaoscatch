@@ -8,6 +8,7 @@ import {
   meetings,
   plans,
   questions,
+  threads,
   topics,
 } from "../db/schema";
 import { listCategories } from "../categories/read";
@@ -149,10 +150,26 @@ export function persistExtraction(
           suggested && !suggested.isFallback ? suggested : null;
 
         if (!existing) {
+          const thread = tx
+            .insert(threads)
+            .values({
+              title: topic.name,
+              description: null,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .returning({ id: threads.id })
+            .get();
+
           tx.insert(topics)
             .values({
               slug: topic.slug,
               name: topic.name,
+              threadId: thread.id,
+              threadLinkSource: "initial",
+              threadLinkConfidence: null,
+              threadLinkReason: null,
+              threadLinkedAt: now,
               categoryId: usableSuggestion?.id ?? fallbackCategory.id,
               categorySource: usableSuggestion ? "ai" : "fallback",
               categoryUpdatedAt: now,
@@ -374,6 +391,30 @@ export function isRetryEligible(
     meeting.status === "processing" &&
     meeting.updatedAt.getTime() < now.getTime() - STALE_PROCESSING_MS
   );
+}
+
+export function updateMeetingDate(
+  db: AppDatabase,
+  meetingId: number,
+  meetingDate: string | null,
+  now: Date = new Date(),
+): boolean {
+  const existing = db
+    .select({ id: meetings.id })
+    .from(meetings)
+    .where(eq(meetings.id, meetingId))
+    .get();
+
+  if (!existing) {
+    return false;
+  }
+
+  db.update(meetings)
+    .set({ meetingDate, updatedAt: now })
+    .where(eq(meetings.id, meetingId))
+    .run();
+
+  return true;
 }
 
 export async function retryMeeting(

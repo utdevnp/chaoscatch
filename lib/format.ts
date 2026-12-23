@@ -11,6 +11,34 @@ export function formatDate(date: Date): string {
   return dateFormatter.format(date);
 }
 
+export function formatRelativeDay(date: Date, now: Date = new Date()): string {
+  const dayNumber = (value: Date) =>
+    Date.UTC(
+      value.getUTCFullYear(),
+      value.getUTCMonth(),
+      value.getUTCDate(),
+    ) / 86_400_000;
+  const difference = Math.round(dayNumber(date) - dayNumber(now));
+
+  if (difference === 0) {
+    return "today";
+  }
+
+  if (difference === -1) {
+    return "yesterday";
+  }
+
+  if (difference < 0) {
+    return `${-difference} days ago`;
+  }
+
+  if (difference === 1) {
+    return "tomorrow";
+  }
+
+  return `in ${difference} days`;
+}
+
 export function formatMeetingDateLabel(
   meetingDate: string | null,
   createdAt: Date,
@@ -58,13 +86,4 @@ export function citationSourceLabel(source: "transcript" | "tldr"): string {
 
 export function countLabel(count: number, singular: string, plural?: string) {
   return `${count} ${count === 1 ? singular : (plural ?? `${singular}s`)}`;
-}
-
-export function initialsFor(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }

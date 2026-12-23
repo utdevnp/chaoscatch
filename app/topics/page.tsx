@@ -20,14 +20,14 @@ async function TopicList() {
     return (
       <div className="rounded-2xl border border-dashed border-line bg-white/35 px-6 py-12 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
-          No threads yet
+          No topics yet
         </p>
         <h2 className="mt-3 text-2xl font-semibold tracking-[-0.035em] text-ink">
           Topics appear after your first extraction.
         </h2>
         <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
-          Each extracted subject gets its own history, so you can follow how
-          the conversation changed from meeting to meeting.
+          Each extracted subject gets its own meeting history, so you can
+          follow how it changed from meeting to meeting.
         </p>
         <Link
           href="/meetings/new"
@@ -100,7 +100,19 @@ export default function TopicsPage() {
       <p className="mt-4 max-w-2xl text-pretty text-base leading-7 text-muted">
         Follow a subject from its first appearance to its latest decision.
         Topics are grouped by normalized name, so punctuation, spacing, and
-        capitalization don&apos;t split a thread.
+        capitalization don&apos;t split a topic.
+      </p>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
+        A topic is one meeting&apos;s label. To follow a longer-running
+        conversation across differently named topics and see its silent
+        meetings, open{" "}
+        <Link
+          href="/threads"
+          className="font-semibold text-ink underline decoration-line underline-offset-2 hover:text-accent"
+        >
+          Conversations
+        </Link>
+        .
       </p>
       <div className="mt-8">
         <Suspense fallback={<MeetingListSkeleton />}>

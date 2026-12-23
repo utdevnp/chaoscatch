@@ -1,9 +1,7 @@
-import { CitationList } from "@/components/citation-list";
-import { ItemMetadata } from "@/components/item-metadata";
-import { RelatedContextButton } from "@/components/related-context-button";
-import { UrgencyToggle } from "@/components/urgency-toggle";
+import { ItemInfoLine } from "@/components/item-info-line";
+import { ConversationActions } from "@/components/conversation-actions";
 import type { CategoryTone } from "@/lib/categories/constants";
-import { countLabel, sourceLabel } from "@/lib/format";
+import { countLabel } from "@/lib/format";
 import type { ItemType } from "@/lib/meetings/item-types";
 import type {
   ActionItemView,
@@ -28,47 +26,11 @@ const groupConfig: GroupConfig[] = [
 ];
 
 export type ItemGroupContext = {
-  meetingId: number;
-  topicSlug: string;
-  topicName: string;
+  threadId: number;
+  threadTitle: string;
   categoryName: string;
   categoryTone: CategoryTone;
 };
-
-function ItemFooter({
-  item,
-  type,
-  source,
-  context,
-}: {
-  item: QuestionView;
-  type: ItemType;
-  source?: ActionItemView["source"];
-  context?: ItemGroupContext;
-}) {
-  return (
-    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <CitationList citations={item.citations} />
-        {source ? (
-          <span className="text-[10px] text-muted">{sourceLabel(source)}</span>
-        ) : null}
-        <UrgencyToggle type={type} itemId={item.id} urgent={item.isUrgent} />
-      </div>
-      {context ? (
-        <RelatedContextButton
-          topicSlug={context.topicSlug}
-          topicName={context.topicName}
-          categoryName={context.categoryName}
-          categoryTone={context.categoryTone}
-          currentMeetingId={context.meetingId}
-          currentItemType={type}
-          currentItemId={item.id}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 function ItemBody({
   item,
@@ -77,6 +39,7 @@ function ItemBody({
   rationale,
   marker,
   context,
+  showUnlinkedConversation = false,
 }: {
   item: QuestionView;
   type: ItemType;
@@ -84,6 +47,7 @@ function ItemBody({
   rationale?: string | null;
   marker: string;
   context?: ItemGroupContext;
+  showUnlinkedConversation?: boolean;
 }) {
   return (
     <li className="border-t border-line/80 pt-3 first:border-t-0 first:pt-0">
@@ -102,12 +66,27 @@ function ItemBody({
               {rationale}
             </p>
           ) : null}
-          <ItemMetadata item={item} className="mt-3" />
-          <ItemFooter
+          <ItemInfoLine
             item={item}
             type={type}
             source={source}
-            context={context}
+            className="mt-2"
+            trailing={
+              context ? (
+                <ConversationActions
+                  threadId={context.threadId}
+                  threadTitle={context.threadTitle}
+                  categoryName={context.categoryName}
+                  categoryTone={context.categoryTone}
+                  currentItemType={type}
+                  currentItemId={item.id}
+                />
+              ) : showUnlinkedConversation ? (
+                <span className="text-[11px] italic leading-[18px] text-muted">
+                  No conversation
+                </span>
+              ) : null
+            }
           />
         </div>
       </div>
@@ -119,10 +98,12 @@ function ItemsForGroup({
   groupKey,
   groups,
   context,
+  showUnlinkedConversation = false,
 }: {
   groupKey: keyof ItemGroups;
   groups: ItemGroups;
   context?: ItemGroupContext;
+  showUnlinkedConversation?: boolean;
 }) {
   if (groupKey === "actionItems") {
     return (
@@ -135,6 +116,7 @@ function ItemsForGroup({
             source={item.source}
             marker="border border-accent/40 bg-accent-soft"
             context={context}
+            showUnlinkedConversation={showUnlinkedConversation}
           />
         ))}
       </>
@@ -152,6 +134,7 @@ function ItemsForGroup({
             rationale={item.rationale}
             marker="bg-sky-600/80"
             context={context}
+            showUnlinkedConversation={showUnlinkedConversation}
           />
         ))}
       </>
@@ -168,6 +151,7 @@ function ItemsForGroup({
             type="plan"
             marker="bg-amber-600/80"
             context={context}
+            showUnlinkedConversation={showUnlinkedConversation}
           />
         ))}
       </>
@@ -183,6 +167,7 @@ function ItemsForGroup({
           type="question"
           marker="bg-violet-500/80"
           context={context}
+          showUnlinkedConversation={showUnlinkedConversation}
         />
       ))}
     </>
@@ -192,9 +177,11 @@ function ItemsForGroup({
 export function ItemGroupsView({
   groups,
   context,
+  showUnlinkedConversation = false,
 }: {
   groups: ItemGroups;
   context?: ItemGroupContext;
+  showUnlinkedConversation?: boolean;
 }) {
   const populated = groupConfig.filter(
     (group) => groups[group.key].length > 0,
@@ -224,9 +211,10 @@ export function ItemGroupsView({
           </h3>
           <ul className="mt-3 space-y-3">
             <ItemsForGroup
-              groupKey={group.key}
-              groups={groups}
-              context={context}
+            groupKey={group.key}
+            groups={groups}
+            context={context}
+            showUnlinkedConversation={showUnlinkedConversation}
             />
           </ul>
         </section>

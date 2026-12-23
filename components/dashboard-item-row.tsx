@@ -1,26 +1,20 @@
 import Link from "next/link";
-import { CitationList } from "@/components/citation-list";
-import { ItemMetadata } from "@/components/item-metadata";
-import { RelatedContextButton } from "@/components/related-context-button";
-import { UrgencyToggle } from "@/components/urgency-toggle";
+import { ItemInfoLine } from "@/components/item-info-line";
+import { ConversationActions } from "@/components/conversation-actions";
 import { categoryToneStyles } from "@/lib/categories/tone";
-import {
-  formatDate,
-  meetingTitle,
-  sourceLabel,
-} from "@/lib/format";
+import { formatDate, meetingTitle } from "@/lib/format";
 import type { DashboardItemView } from "@/lib/meetings/read";
 import {
   ITEM_TYPE_BADGES,
   ITEM_TYPE_LABELS,
 } from "@/lib/meetings/item-types";
 
-export function DashboardItemCard({ item }: { item: DashboardItemView }) {
+export function DashboardItemRow({ item }: { item: DashboardItemView }) {
   const tone = categoryToneStyles[item.category.tone];
   const date = formatDate(item.effectiveDate);
 
   return (
-    <article className="flex flex-col rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(23,35,29,0.03)] sm:p-5">
+    <article className="px-4 py-3 sm:px-[18px]">
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span
@@ -39,7 +33,7 @@ export function DashboardItemCard({ item }: { item: DashboardItemView }) {
             {item.category.name}
           </Link>
         </div>
-        <p className="flex max-w-[62%] flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-right text-[10px] leading-4 text-muted">
+        <p className="flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-left text-[10px] leading-4 text-muted sm:w-auto sm:max-w-[62%] sm:justify-end sm:text-right">
           <span>{date}</span>
           <span aria-hidden="true">·</span>
           <Link
@@ -62,7 +56,7 @@ export function DashboardItemCard({ item }: { item: DashboardItemView }) {
         </p>
       </div>
 
-      <p className="mt-3 text-pretty text-sm font-medium leading-6 text-ink">
+      <p className="mt-2 text-pretty text-sm font-medium leading-[1.45] text-ink">
         {item.text}
       </p>
       {item.rationale ? (
@@ -72,34 +66,28 @@ export function DashboardItemCard({ item }: { item: DashboardItemView }) {
         </p>
       ) : null}
 
-      <ItemMetadata item={item} className="mt-3" />
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line/75 pt-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <CitationList citations={item.citations} />
-          {item.type === "action" && item.source ? (
-            <span className="text-[10px] text-muted">
-              {sourceLabel(item.source)}
+      <ItemInfoLine
+        item={item}
+        type={item.type}
+        source={item.type === "action" ? item.source : null}
+        className="mt-1.5"
+        trailing={
+          item.threadId && item.threadTitle ? (
+            <ConversationActions
+              threadId={item.threadId}
+              threadTitle={item.threadTitle}
+              categoryName={item.category.name}
+              categoryTone={item.category.tone}
+              currentItemType={item.type}
+              currentItemId={item.id}
+            />
+          ) : (
+            <span className="text-[11px] italic leading-[18px] text-muted">
+              No conversation
             </span>
-          ) : null}
-          <UrgencyToggle
-            type={item.type}
-            itemId={item.id}
-            urgent={item.isUrgent}
-          />
-        </div>
-        {item.topicSlug && item.topicName ? (
-          <RelatedContextButton
-            topicSlug={item.topicSlug}
-            topicName={item.topicName}
-            categoryName={item.category.name}
-            categoryTone={item.category.tone}
-            currentMeetingId={item.meetingId}
-            currentItemType={item.type}
-            currentItemId={item.id}
-          />
-        ) : null}
-      </div>
+          )
+        }
+      />
     </article>
   );
 }

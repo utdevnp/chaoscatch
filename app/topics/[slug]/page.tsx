@@ -63,17 +63,26 @@ async function TopicScreen({ params }: PagePropsWithParams) {
         </h1>
         <div className="mt-5 flex flex-wrap items-start justify-between gap-5">
           <p className="mt-2 text-sm text-muted">
-            {countLabel(topic.meetings.length, "meeting")} in this thread
+            {countLabel(topic.meetings.length, "meeting")} in this topic history
           </p>
-          <CategoryPicker
-            key={topic.category.id}
-            slug={topic.slug}
-            currentCategoryId={topic.category.id}
-            categories={categories.map((category) => ({
-              id: category.id,
-              name: category.name,
-            }))}
-          />
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <Link
+              href={`/threads/${topic.threadId}`}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-xs font-semibold text-ink transition-colors hover:border-accent/35 hover:text-accent"
+            >
+              Open conversation chain
+              <span aria-hidden="true">&rarr;</span>
+            </Link>
+            <CategoryPicker
+              key={topic.category.id}
+              slug={topic.slug}
+              currentCategoryId={topic.category.id}
+              categories={categories.map((category) => ({
+                id: category.id,
+                name: category.name,
+              }))}
+            />
+          </div>
         </div>
       </header>
 
@@ -84,7 +93,7 @@ async function TopicScreen({ params }: PagePropsWithParams) {
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
             This can happen if a meeting was removed. Add a meeting that
-            discusses {topic.name} to start the thread.
+            discusses {topic.name} to add to this topic.
           </p>
         </div>
       ) : (
@@ -140,9 +149,8 @@ function TopicMeetingEntry({
             <ItemGroupsView
               groups={meeting}
               context={{
-                meetingId: meeting.meetingId,
-                topicSlug: topic.slug,
-                topicName: topic.name,
+                threadId: topic.threadId,
+                threadTitle: topic.threadTitle,
                 categoryName: topic.category.name,
                 categoryTone: topic.category.tone,
               }}

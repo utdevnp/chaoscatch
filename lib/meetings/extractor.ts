@@ -7,6 +7,7 @@ import {
 } from "./contracts";
 import { ExtractionError } from "./errors";
 import { groundingIssues } from "./prepare";
+import { applyTranscriptSpeakers } from "./speakers";
 import {
   buildCorrectionMessage,
   buildExtractionMessages,
@@ -108,7 +109,7 @@ export function createExtractionRunner(
     const first = parseExtraction(raw, source);
 
     if (first.ok) {
-      return first.value;
+      return applyTranscriptSpeakers(first.value, input.transcript);
     }
 
     const correctionMessages: ExtractionMessage[] = [
@@ -131,7 +132,7 @@ export function createExtractionRunner(
     const second = parseExtraction(correctedRaw, source);
 
     if (second.ok) {
-      return second.value;
+      return applyTranscriptSpeakers(second.value, input.transcript);
     }
 
     throw new ExtractionError(

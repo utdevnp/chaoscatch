@@ -2,7 +2,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { io } from "next/cache";
-import { DashboardItemCard } from "@/components/dashboard-item-card";
+import { DashboardItemRow } from "@/components/dashboard-item-row";
+import { DashboardFilters } from "@/components/dashboard-filters";
+import {
+  DashboardSearchForm,
+  DashboardSearchResults,
+} from "@/components/dashboard-search";
 import { DashboardSwitch } from "@/components/dashboard-switch";
 import { DashboardSkeleton } from "@/components/skeletons";
 import { categoryToneStyles } from "@/lib/categories/tone";
@@ -16,6 +21,10 @@ export const metadata: Metadata = {
 
 type DashboardSearchParams = Promise<{
   show?: string | string[] | undefined;
+  type?: string | string[] | undefined;
+  name?: string | string[] | undefined;
+  date?: string | string[] | undefined;
+  search?: string | string[] | undefined;
 }>;
 
 async function DashboardBody({
@@ -25,20 +34,65 @@ async function DashboardBody({
 }) {
   const params = await searchParams;
   const requested = Array.isArray(params.show) ? params.show[0] : params.show;
+  const requestedType = Array.isArray(params.type)
+    ? params.type[0]
+    : params.type;
+  const requestedName = Array.isArray(params.name)
+    ? params.name[0]
+    : params.name;
+  const requestedDate = Array.isArray(params.date)
+    ? params.date[0]
+    : params.date;
+  const requestedSearch = Array.isArray(params.search)
+    ? params.search[0]
+    : params.search;
+  const searchQuery = (requestedSearch ?? "").trim();
 
   await io();
 
-  const view = getDashboardView(getDb(), requested);
+  const db = getDb();
+  const view = getDashboardView(db, {
+    show: requested,
+    type: requestedType,
+    name: requestedName,
+    date: requestedDate,
+  });
   const { activeFilter } = view;
   const scopeTitle =
     activeFilter.kind === "all" ? "All categories" : activeFilter.label;
   const tone = activeFilter.category
     ? categoryToneStyles[activeFilter.category.tone]
     : null;
+  const emptyDescription =
+    view.activeType !== null ||
+    view.activeName !== null ||
+    view.activeDate !== null
+      ? "No items match these filters."
+      : activeFilter.kind === "urges"
+        ? "Nothing is flagged urgent right now."
+        : activeFilter.kind === "category"
+          ? "This category has no items yet."
+          : "No items in this view yet.";
 
   return (
     <>
-      <DashboardSwitch entries={view.switchEntries} />
+      <DashboardSearchForm defaultValue={searchQuery} />
+      <DashboardSearchResults db={db} query={searchQuery} />
+      <DashboardSwitch
+        entries={view.switchEntries}
+        activeType={view.activeType}
+        activeName={view.activeName}
+        activeDate={view.activeDate}
+      />
+      <DashboardFilters
+        typeFilters={view.typeFilters}
+        dateFilters={view.dateFilters}
+        nameOptions={view.nameOptions}
+        activeName={view.activeName}
+        activeType={view.activeType}
+        activeDate={view.activeDate}
+        scopeKey={view.scopeKey}
+      />
 
       <div className="mt-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <p className="flex max-w-3xl flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-muted">
@@ -63,9 +117,9 @@ async function DashboardBody({
       </div>
 
       {view.items.length > 0 ? (
-        <div className="mt-5 grid items-start gap-4 md:grid-cols-2">
+        <div className="mt-5 divide-y divide-line/75 overflow-hidden rounded-2xl border border-line bg-surface">
           {view.items.map((item) => (
-            <DashboardItemCard key={`${item.type}-${item.id}`} item={item} />
+            <DashboardItemRow key={`${item.type}-${item.id}`} item={item} />
           ))}
         </div>
       ) : view.totalItemCount === 0 ? (
@@ -94,11 +148,7 @@ async function DashboardBody({
             No items in this view yet.
           </h2>
           <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
-            {activeFilter.kind === "urges"
-              ? "Nothing is flagged urgent right now."
-              : activeFilter.kind === "action-items"
-                ? "No action items have been extracted yet."
-                : "This category has no items yet."}
+            {emptyDescription}
           </p>
           <Link
             href="/"
@@ -129,15 +179,23 @@ export default function DashboardPage({
           </h1>
           <p className="mt-4 max-w-2xl text-pretty text-base leading-7 text-muted">
             Every action, decision, plan, and open question in one list.
-            Switch categories or jump to the automatic rollups.
+            Filter by category, type, name, date, or urgency.
           </p>
         </div>
-        <Link
-          href="/settings/categories"
-          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-surface/70 px-4 text-sm font-semibold text-ink transition-colors hover:border-accent/30 hover:bg-surface"
-        >
-          Manage categories
-        </Link>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Link
+            href="/threads"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white transition-colors hover:bg-accent"
+          >
+            Conversations
+          </Link>
+          <Link
+            href="/settings/categories"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface/70 px-4 text-sm font-semibold text-ink transition-colors hover:border-accent/30 hover:bg-surface"
+          >
+            Manage categories
+          </Link>
+        </div>
       </div>
 
       <Suspense fallback={<DashboardSkeleton />}>

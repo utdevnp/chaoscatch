@@ -49,6 +49,24 @@ export function SiteHeader() {
             Topics
           </Link>
           <Link
+            href="/threads"
+            className="hidden rounded-full px-3 py-2 font-medium text-muted transition-colors hover:bg-white/70 hover:text-ink lg:inline-flex"
+          >
+            Conversations
+          </Link>
+          <Link
+            href="/knowledge"
+            className="hidden rounded-full px-3 py-2 font-medium text-muted transition-colors hover:bg-white/70 hover:text-ink lg:inline-flex"
+          >
+            Knowledge
+          </Link>
+          <Link
+            href="/contradictions"
+            className="hidden rounded-full px-3 py-2 font-medium text-muted transition-colors hover:bg-white/70 hover:text-ink lg:inline-flex"
+          >
+            Contradictions
+          </Link>
+          <Link
             href="/settings"
             className="rounded-full px-2.5 py-2 font-medium text-muted transition-colors hover:bg-white/70 hover:text-ink sm:px-3"
           >

@@ -14,11 +14,17 @@ import {
   meetings,
   plans,
   questions,
+  threads,
   topics,
   type ActionSource,
   type MeetingStatus,
 } from "../db/schema";
 import type { Citation } from "./contracts";
+import {
+  ITEM_TYPE_LABELS,
+  isItemType,
+  type ItemType,
+} from "./item-types";
 
 export type ItemBaseView = {
   id: number;
@@ -54,6 +60,8 @@ export type MeetingTopicView = ItemGroups & {
   id: number;
   slug: string;
   name: string;
+  threadId: number;
+  threadTitle: string;
   summary: string;
   category: CategoryView;
 };
@@ -103,13 +111,15 @@ export type TopicHistoryMeeting = ItemGroups & {
 };
 
 export type TopicHistoryView = {
+  threadId: number;
+  threadTitle: string;
   slug: string;
   name: string;
   category: CategoryView;
   meetings: TopicHistoryMeeting[];
 };
 
-export type DashboardItemType = "action" | "decision" | "plan" | "question";
+export type DashboardItemType = ItemType;
 
 export type DashboardItemView = ItemBaseView & {
   type: DashboardItemType;
@@ -123,10 +133,12 @@ export type DashboardItemView = ItemBaseView & {
   topicId: number | null;
   topicSlug: string | null;
   topicName: string | null;
+  threadId: number | null;
+  threadTitle: string | null;
   category: CategoryView;
 };
 
-export type DashboardSwitchKind = "all" | "category" | "action-items" | "urges";
+export type DashboardSwitchKind = "all" | "category" | "urges";
 
 export type DashboardSwitchEntry = {
   key: string;
@@ -145,12 +157,39 @@ export type DashboardActiveFilter = {
   category: CategoryView | null;
 };
 
+export type DashboardTypeFilterEntry = {
+  type: DashboardItemType | null;
+  label: string;
+  count: number;
+  active: boolean;
+};
+
+export type DashboardDateFilterEntry = {
+  key: string | null;
+  label: string;
+  active: boolean;
+};
+
 export type DashboardView = {
   items: DashboardItemView[];
   switchEntries: DashboardSwitchEntry[];
+  typeFilters: DashboardTypeFilterEntry[];
+  dateFilters: DashboardDateFilterEntry[];
+  nameOptions: string[];
+  activeName: string | null;
+  activeType: DashboardItemType | null;
+  activeDate: string | null;
+  scopeKey: string;
   activeFilter: DashboardActiveFilter;
   totalItemCount: number;
   meetingCount: number;
+};
+
+export type DashboardFilterInput = {
+  show?: string | null;
+  type?: string | null;
+  name?: string | null;
+  date?: string | null;
 };
 
 type ItemMetadataRow = {
@@ -301,12 +340,15 @@ export function getMeetingDetail(
       id: topics.id,
       slug: topics.slug,
       name: topics.name,
+      threadId: topics.threadId,
+      threadTitle: threads.title,
       categoryId: topics.categoryId,
       summary: meetingTopics.summary,
       position: meetingTopics.position,
     })
     .from(meetingTopics)
     .innerJoin(topics, eq(meetingTopics.topicId, topics.id))
+    .innerJoin(threads, eq(topics.threadId, threads.id))
     .where(eq(meetingTopics.meetingId, meetingId))
     .all()
     .sort((left, right) => {
@@ -328,6 +370,8 @@ export function getMeetingDetail(
       id: row.id,
       slug: row.slug,
       name: row.name,
+      threadId: row.threadId,
+      threadTitle: row.threadTitle,
       summary: row.summary,
       category: categoriesById.get(row.categoryId) ?? fallbackCategory,
       ...emptyGroups(),
@@ -468,6 +512,12 @@ export function getTopicHistory(
   const category =
     categoryMap(categories).get(topic.categoryId) ??
     fallbackCategoryFrom(categories);
+  const threadTitle =
+    db
+      .select({ title: threads.title })
+      .from(threads)
+      .where(eq(threads.id, topic.threadId))
+      .get()?.title ?? topic.name;
   const meetingRows = db
     .select({
       meetingId: meetings.id,
@@ -497,7 +547,14 @@ export function getTopicHistory(
   }
 
   if (histories.size === 0) {
-    return { slug: topic.slug, name: topic.name, category, meetings: [] };
+    return {
+      threadId: topic.threadId,
+      threadTitle,
+      slug: topic.slug,
+      name: topic.name,
+      category,
+      meetings: [],
+    };
   }
 
   const questionRows = db
@@ -559,6 +616,8 @@ export function getTopicHistory(
   }
 
   return {
+    threadId: topic.threadId,
+    threadTitle,
     slug: topic.slug,
     name: topic.name,
     category,
@@ -600,6 +659,73 @@ function compareDashboardItems(
   );
 }
 
+function normalizePersonName(name: string): string {
+  return name.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function collectDashboardPeople(
+  items: DashboardItemView[],
+): Map<string, string> {
+  const people = new Map<string, string>();
+
+  for (const item of items) {
+    const names = [item.saidBy, item.owner, ...item.involvedPeople];
+
+    for (const name of names) {
+      if (!name) {
+        continue;
+      }
+
+      const displayName = name.trim();
+      const key = normalizePersonName(displayName);
+
+      if (displayName && key && !people.has(key)) {
+        people.set(key, displayName);
+      }
+    }
+  }
+
+  return people;
+}
+
+function itemInvolvesPerson(
+  item: DashboardItemView,
+  normalizedName: string,
+): boolean {
+  return [item.saidBy, item.owner, ...item.involvedPeople].some(
+    (name) =>
+      name !== null && normalizePersonName(name) === normalizedName,
+  );
+}
+
+const DASHBOARD_DATE_FILTERS = [
+  { key: "today", label: "Today", daysAgo: 0 },
+  { key: "yesterday", label: "Yesterday", daysAgo: 1 },
+  { key: "2d", label: "2 days ago", daysAgo: 2 },
+  { key: "3d", label: "3 days ago", daysAgo: 3 },
+  { key: "4d", label: "4 days ago", daysAgo: 4 },
+  { key: "5d", label: "5 days ago", daysAgo: 5 },
+] as const;
+
+function utcDateKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function shiftUtcDateKey(baseDateKey: string, daysAgo: number): string {
+  const date = new Date(`${baseDateKey}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - daysAgo);
+  return utcDateKey(date);
+}
+
+function isIsoDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && utcDateKey(date) === value;
+}
+
 /**
  * Loads every extracted item from ready meetings with all of its context. The
  * dataset is intentionally unbounded in this local app; the Dashboard shows
@@ -636,9 +762,12 @@ function loadDashboardItems(db: AppDatabase): DashboardItemView[] {
       id: topics.id,
       slug: topics.slug,
       name: topics.name,
+      threadId: topics.threadId,
+      threadTitle: threads.title,
       categoryId: topics.categoryId,
     })
     .from(topics)
+    .innerJoin(threads, eq(topics.threadId, threads.id))
     .all();
   const topicsById = new Map(topicRows.map((topic) => [topic.id, topic]));
   const meetingTopicPositions = new Map(
@@ -695,6 +824,8 @@ function loadDashboardItems(db: AppDatabase): DashboardItemView[] {
         topicId: topic?.id ?? null,
         topicSlug: topic?.slug ?? null,
         topicName: topic?.name ?? null,
+        threadId: topic?.threadId ?? null,
+        threadTitle: topic?.threadTitle ?? null,
         category,
       },
       meetingTime: meeting.effectiveDate.getTime(),
@@ -724,14 +855,21 @@ function loadDashboardItems(db: AppDatabase): DashboardItemView[] {
   return sortable.sort(compareDashboardItems).map(({ item }) => item);
 }
 
+const DASHBOARD_TYPE_FILTER_ORDER: DashboardItemType[] = [
+  "action",
+  "decision",
+  "plan",
+  "question",
+];
+
 export function getDashboardView(
   db: AppDatabase,
-  rawFilter?: string | null,
+  filters: DashboardFilterInput = {},
+  now: Date = new Date(),
 ): DashboardView {
   const categories = listCategories(db);
   const allItems = loadDashboardItems(db);
   const categoryCounts = new Map<number, number>();
-  let actionCount = 0;
   let urgentCount = 0;
 
   for (const item of allItems) {
@@ -740,21 +878,18 @@ export function getDashboardView(
       (categoryCounts.get(item.category.id) ?? 0) + 1,
     );
 
-    if (item.type === "action") {
-      actionCount += 1;
-    }
-
     if (item.isUrgent) {
       urgentCount += 1;
     }
   }
 
-  const requested = rawFilter?.trim() ?? "";
+  const requested = filters.show?.trim() ?? "";
   let kind: DashboardSwitchKind = "all";
   let activeCategory: CategoryView | null = null;
+  let legacyType: DashboardItemType | null = null;
 
   if (requested === ACTION_ITEMS_FILTER) {
-    kind = "action-items";
+    legacyType = "action";
   } else if (requested === URGES_FILTER) {
     kind = "urges";
   } else if (requested) {
@@ -766,11 +901,46 @@ export function getDashboardView(
     }
   }
 
-  const items = allItems.filter((item) => {
-    if (kind === "action-items") {
-      return item.type === "action";
-    }
+  const requestedType = filters.type?.trim() ?? "";
+  const activeType = isItemType(requestedType)
+    ? requestedType
+    : legacyType;
+  const people = collectDashboardPeople(allItems);
+  const requestedName = filters.name?.trim() ?? "";
+  const requestedNameKey = requestedName
+    ? normalizePersonName(requestedName)
+    : "";
+  const activeName = requestedNameKey
+    ? (people.get(requestedNameKey) ?? null)
+    : null;
+  const activeNameKey = activeName ? normalizePersonName(activeName) : null;
+  const todayKey = utcDateKey(now);
+  const requestedDate = filters.date?.trim() ?? "";
+  const relativeDateFilter = DASHBOARD_DATE_FILTERS.find(
+    (option) => option.key === requestedDate,
+  );
+  const customDate =
+    !relativeDateFilter && requestedDate && isIsoDateKey(requestedDate)
+      ? requestedDate
+      : null;
+  const activeDate = relativeDateFilter?.key ?? customDate ?? null;
+  const activeDateKey = relativeDateFilter
+    ? shiftUtcDateKey(todayKey, relativeDateFilter.daysAgo)
+    : customDate;
+  const dateFilters: DashboardDateFilterEntry[] = [
+    {
+      key: null,
+      label: "All dates",
+      active: activeDate === null,
+    },
+    ...DASHBOARD_DATE_FILTERS.map((option) => ({
+      key: option.key,
+      label: option.label,
+      active: relativeDateFilter?.key === option.key,
+    })),
+  ];
 
+  const scopedItems = allItems.filter((item) => {
     if (kind === "urges") {
       return item.isUrgent;
     }
@@ -781,12 +951,45 @@ export function getDashboardView(
 
     return true;
   });
-  const activeKey =
+  const namedItems = activeNameKey
+    ? scopedItems.filter((item) => itemInvolvesPerson(item, activeNameKey))
+    : scopedItems;
+  const datedItems = activeDateKey
+    ? namedItems.filter(
+        (item) => utcDateKey(item.effectiveDate) === activeDateKey,
+      )
+    : namedItems;
+  const typeCounts = new Map<DashboardItemType, number>();
+
+  for (const item of datedItems) {
+    typeCounts.set(item.type, (typeCounts.get(item.type) ?? 0) + 1);
+  }
+
+  const typeFilters: DashboardTypeFilterEntry[] = [
+    {
+      type: null,
+      label: "All types",
+      count: datedItems.length,
+      active: activeType === null,
+    },
+    ...DASHBOARD_TYPE_FILTER_ORDER.filter(
+      (type) => (typeCounts.get(type) ?? 0) > 0 || type === activeType,
+    ).map((type) => ({
+      type,
+      label: ITEM_TYPE_LABELS[type],
+      count: typeCounts.get(type) ?? 0,
+      active: activeType === type,
+    })),
+  ];
+  const items = activeType
+    ? datedItems.filter((item) => item.type === activeType)
+    : datedItems;
+  const scopeKey =
     kind === "category" && activeCategory
       ? activeCategory.slug
       : kind === "all"
         ? "all"
-        : kind;
+        : URGES_FILTER;
   const switchEntries: DashboardSwitchEntry[] = [
     {
       key: "all",
@@ -794,7 +997,7 @@ export function getDashboardView(
       count: allItems.length,
       kind: "all",
       tone: null,
-      active: activeKey === "all",
+      active: scopeKey === "all",
     },
   ];
 
@@ -811,53 +1014,48 @@ export function getDashboardView(
         count: categoryCount,
         kind: "category",
         tone: category.tone,
-        active: activeKey === category.slug,
+        active: scopeKey === category.slug,
       });
     }
   }
 
-  switchEntries.push(
-    {
-      key: ACTION_ITEMS_FILTER,
-      label: "Action items",
-      count: actionCount,
-      kind: "action-items",
-      tone: null,
-      active: activeKey === ACTION_ITEMS_FILTER,
-    },
-    {
-      key: URGES_FILTER,
-      label: "Urges",
-      count: urgentCount,
-      kind: "urges",
-      tone: null,
-      active: activeKey === URGES_FILTER,
-    },
-  );
+  switchEntries.push({
+    key: URGES_FILTER,
+    label: "Urges",
+    count: urgentCount,
+    kind: "urges",
+    tone: null,
+    active: scopeKey === URGES_FILTER,
+  });
 
   const activeLabel =
     kind === "category"
       ? (activeCategory?.name ?? "Category")
-      : kind === "action-items"
-        ? "Action items"
-        : kind === "urges"
-          ? "Urges"
-          : "All items";
+      : kind === "urges"
+        ? "Urges"
+        : "All items";
   const activeDescription =
     kind === "category"
       ? (activeCategory?.description ?? "Items in this category.")
-      : kind === "action-items"
-        ? "Every action item across all categories."
-        : kind === "urges"
-          ? "Every item marked urgent across all categories."
-          : "All categories";
+      : kind === "urges"
+        ? "Every item marked urgent across all categories."
+        : "All categories";
   const meetingIds = new Set(items.map((item) => item.meetingId));
 
   return {
     items,
     switchEntries,
+    typeFilters,
+    dateFilters,
+    nameOptions: [...people.values()].sort((left, right) =>
+      left.localeCompare(right),
+    ),
+    activeName,
+    activeType,
+    activeDate,
+    scopeKey,
     activeFilter: {
-      key: activeKey,
+      key: scopeKey,
       kind,
       label: activeLabel,
       description: activeDescription,

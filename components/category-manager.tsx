@@ -523,9 +523,9 @@ export function CategoryManager({
             Automatic views
           </p>
           <p className="mt-3 text-sm leading-6 text-ink/85">
-            <span className="font-semibold">Action items</span> and{" "}
-            <span className="font-semibold">Urges</span> are not categories.
-            They are automatic filters on the Dashboard.
+            <span className="font-semibold">Urges</span> is a Dashboard scope,
+            not a category. Action, Decision, Plan, and Question are item-type
+            filters on the same Dashboard list.
           </p>
           <p className="mt-3 text-sm leading-6 text-muted">
             Urgency is marked per item and can be toggled from any item card.

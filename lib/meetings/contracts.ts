@@ -37,6 +37,10 @@ const meetingDateSchema = z.preprocess(
     .nullable(),
 );
 
+export const meetingDateUpdateSchema = z.object({
+  meetingDate: meetingDateSchema,
+});
+
 export const meetingInputSchema = z.object({
   title: z.preprocess(
     emptyToNull,

@@ -1,20 +1,36 @@
 import Link from "next/link";
 import { categoryToneStyles } from "@/lib/categories/tone";
+import { buildDashboardHref } from "@/lib/dashboard-filters";
+import type { ItemType } from "@/lib/meetings/item-types";
 import type { DashboardSwitchEntry } from "@/lib/meetings/read";
 
-function hrefFor(entry: DashboardSwitchEntry): string {
-  return entry.kind === "all"
-    ? "/"
-    : `/?show=${encodeURIComponent(entry.key)}`;
+function hrefFor(
+  entry: DashboardSwitchEntry,
+  activeType: ItemType | null,
+  activeName: string | null,
+  activeDate: string | null,
+): string {
+  return buildDashboardHref({
+    show: entry.kind === "all" ? "all" : entry.key,
+    type: activeType,
+    name: activeName,
+    date: activeDate,
+  });
 }
 
 export function DashboardSwitch({
   entries,
+  activeType,
+  activeName,
+  activeDate,
 }: {
   entries: DashboardSwitchEntry[];
+  activeType: ItemType | null;
+  activeName: string | null;
+  activeDate: string | null;
 }) {
   const firstAutomaticIndex = entries.findIndex(
-    (entry) => entry.kind === "action-items" || entry.kind === "urges",
+    (entry) => entry.kind === "urges",
   );
 
   return (
@@ -24,8 +40,7 @@ export function DashboardSwitch({
     >
       <div className="inline-flex items-center gap-0.5 rounded-full border border-line bg-[#ebe7dd] p-1">
         {entries.map((entry, index) => {
-          const automatic =
-            entry.kind === "action-items" || entry.kind === "urges";
+          const automatic = entry.kind === "urges";
           const showDivider = automatic && index === firstAutomaticIndex;
 
           const tone = entry.tone
@@ -49,7 +64,7 @@ export function DashboardSwitch({
                 />
               ) : null}
               <Link
-                href={hrefFor(entry)}
+                href={hrefFor(entry, activeType, activeName, activeDate)}
                 aria-current={entry.active ? "page" : undefined}
                 className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold leading-none transition-colors ${emphasis}`}
               >

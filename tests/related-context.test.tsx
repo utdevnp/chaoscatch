@@ -2,7 +2,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RelatedContextButton } from "@/components/related-context-button";
+import { ConversationActions } from "@/components/conversation-actions";
 
 vi.mock("next/link", () => ({ default: "a" }));
 
@@ -27,20 +27,23 @@ function contextItem(id: number, text: string) {
   };
 }
 
-function contextMeeting(
-  meetingId: number,
-  title: string,
-  date: string,
+function contextTopic(
+  id: number,
+  slug: string,
+  name: string,
   actionItems: ReturnType<typeof contextItem>[] = [],
-  body = "A topic summary.",
 ) {
   return {
-    meetingId,
-    title,
-    meetingDate: date.slice(0, 10),
-    createdAt: `${date}T09:00:00.000Z`,
-    effectiveDate: `${date}T00:00:00.000Z`,
-    summary: body,
+    id,
+    slug,
+    name,
+    summary: "A topic summary.",
+    category: {
+      id: 2,
+      slug: "infra-devops",
+      name: "Infra / DevOps",
+      tone: "blue" as const,
+    },
     questions: [],
     plans: [],
     decisions: [],
@@ -48,16 +51,34 @@ function contextMeeting(
   };
 }
 
-function topicResponse(meetings: ReturnType<typeof contextMeeting>[]) {
+function contextMeeting(
+  meetingId: number,
+  title: string,
+  date: string,
+  topics: ReturnType<typeof contextTopic>[],
+) {
   return {
-    topic: {
-      slug: "deployments-and-releases",
-      name: "Deployments and Releases",
-      category: {
-        id: 2,
-        slug: "infra-devops",
-        name: "Infra / DevOps",
-        tone: "blue" as const,
+    meetingId,
+    title,
+    meetingDate: date.slice(0, 10),
+    createdAt: `${date}T09:00:00.000Z`,
+    effectiveDate: `${date}T00:00:00.000Z`,
+    dateIsFallback: false,
+    topics,
+  };
+}
+
+function relatedResponse(meetings: ReturnType<typeof contextMeeting>[]) {
+  return {
+    related: {
+      conversation: { id: 7, title: "Release readiness" },
+      current: {
+        type: "action" as const,
+        id: 22,
+        meetingId: 2,
+        topicId: 2,
+        topicSlug: "deployments-and-releases",
+        topicName: "Deployments and Releases",
       },
       meetings,
     },
@@ -71,84 +92,105 @@ afterEach(() => {
 
 function renderTrigger() {
   render(
-    <RelatedContextButton
-      topicSlug="deployments-and-releases"
-      topicName="Deployments and Releases"
+    <ConversationActions
+      threadId={7}
+      threadTitle="Release readiness"
       categoryName="Infra / DevOps"
       categoryTone="blue"
-      currentMeetingId={2}
       currentItemType="action"
       currentItemId={22}
     />,
   );
 }
 
-describe("related context drawer", () => {
-  it("splits the topic into earlier, current, and later meetings and highlights the current item", async () => {
+describe("conversation actions and related content drawer", () => {
+  it("links the item to its conversation and reviews items from the whole conversation", async () => {
     const earlier = contextMeeting(1, "Earlier sync", "2026-11-01", [
-      contextItem(11, "Earlier action."),
+      contextTopic(2, "deployments-and-releases", "Deployments and Releases", [
+        contextItem(11, "Earlier action."),
+      ]),
     ]);
     const current = contextMeeting(2, "Meeting 1", "2026-12-19", [
-      contextItem(21, "Other current action."),
-      contextItem(22, "Deploy the code scan and related changes to Dev."),
+      contextTopic(2, "deployments-and-releases", "Deployments and Releases", [
+        contextItem(21, "Other current action."),
+        contextItem(22, "Deploy the code scan and related changes to Dev."),
+      ]),
+      contextTopic(3, "website-urls", "Website URLs", [
+        contextItem(23, "Related work from another topic."),
+      ]),
     ]);
     const later = contextMeeting(3, "Later sync", "2027-01-10", [
-      contextItem(33, "Later action."),
+      contextTopic(2, "deployments-and-releases", "Deployments and Releases", [
+        contextItem(33, "Later action."),
+      ]),
     ]);
     const fetchMock = vi.fn(async () =>
-      Response.json(topicResponse([earlier, current, later])),
+      Response.json(relatedResponse([earlier, current, later])),
     );
     vi.stubGlobal("fetch", fetchMock);
     renderTrigger();
 
+    expect(
+      screen.getByRole("link", {
+        name: /Open conversation Release readiness/i,
+      }),
+    ).toHaveAttribute("href", "/threads/7");
     fireEvent.click(
-      screen.getByRole("button", { name: /Related context/i }),
+      screen.getByRole("button", { name: /Related content/i }),
     );
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(
-      await screen.findByRole("heading", {
-        name: "Deployments and Releases",
-      }),
+      await screen.findByRole("heading", { name: "Release readiness" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Earlier sync")).toBeInTheDocument();
     expect(screen.getByText("Later sync")).toBeInTheDocument();
+    expect(screen.getByText("Related work from another topic.")).toBeInTheDocument();
     expect(screen.getByText("Current item")).toBeInTheDocument();
     expect(
       screen.getByText("Deploy the code scan and related changes to Dev."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /The same topic thread, with the current item highlighted/,
-      ),
-    ).toBeInTheDocument();
+      screen.getByRole("link", { name: /Conversation chain/i }),
+    ).toHaveAttribute("href", "/threads/7");
     expect(
-      screen.getByRole("link", { name: /Open full topic history/i }),
+      screen.getByRole("link", { name: /Topic history/i }),
     ).toHaveAttribute("href", "/topics/deployments-and-releases");
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/topics/deployments-and-releases",
+      "/api/items/action/22/related-content",
     );
+
+    fireEvent.click(screen.getByRole("button", { name: "This topic" }));
+
+    expect(
+      screen.queryByText("Related work from another topic."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "This topic" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows explicit empty earlier and later states", async () => {
     const current = contextMeeting(2, "Meeting 1", "2026-12-19", [
-      contextItem(22, "Deploy the code scan."),
+      contextTopic(2, "deployments-and-releases", "Deployments and Releases", [
+        contextItem(22, "Deploy the code scan."),
+      ]),
     ]);
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json(topicResponse([current]))),
+      vi.fn(async () => Response.json(relatedResponse([current]))),
     );
     renderTrigger();
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Related context/i }),
+      screen.getByRole("button", { name: /Related content/i }),
     );
 
     expect(
-      await screen.findByText("No earlier meetings on this topic yet."),
+      await screen.findByText("No earlier meetings in this conversation yet."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/No later meetings yet/),
+      screen.getByText("No later meetings in this conversation yet."),
     ).toBeInTheDocument();
   });
 });

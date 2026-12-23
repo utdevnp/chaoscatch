@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { DashboardItemRow } from "@/components/dashboard-item-row";
 import { ItemGroupsView } from "@/components/item-groups";
 import { StatusBadge } from "@/components/status-badge";
-import type { ItemGroups } from "@/lib/meetings/read";
+import type { DashboardItemView, ItemGroups } from "@/lib/meetings/read";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
+vi.mock("next/link", () => ({ default: "a" }));
 
 const citation = {
   source: "transcript" as const,
@@ -85,6 +87,47 @@ const groups: ItemGroups = {
   ],
 };
 
+const dashboardItem: DashboardItemView = {
+  type: "action",
+  id: 4,
+  text: "Book the pricing review.",
+  saidBy: "Jordan",
+  owner: "Jordan",
+  dueDate: "next Tuesday",
+  involvedPeople: ["Jordan", "Priya"],
+  isUrgent: true,
+  citations: [
+    citation,
+    {
+      source: "tldr",
+      quote: "- Jordan to book the pricing review",
+      speaker: null,
+      timestamp: null,
+    },
+  ],
+  source: "both",
+  rationale: null,
+  meetingId: 1,
+  meetingTitle: "Launch planning sync",
+  meetingDate: "2026-10-01",
+  createdAt: new Date("2026-10-02T09:00:00.000Z"),
+  effectiveDate: new Date("2026-10-01T00:00:00.000Z"),
+  topicId: 1,
+  topicSlug: "launch-planning",
+  topicName: "Launch planning",
+  threadId: 17,
+  threadTitle: "Launch planning",
+  category: {
+    id: 7,
+    slug: "product-planning",
+    name: "Product / Planning",
+    description: null,
+    position: 6,
+    isFallback: false,
+    tone: "green",
+  },
+};
+
 describe("meeting intelligence presentation", () => {
   it("renders all item types with their metadata and grounded citations", () => {
     render(<ItemGroupsView groups={groups} />);
@@ -108,13 +151,21 @@ describe("meeting intelligence presentation", () => {
     expect(screen.getByText("TL;DR + transcript")).toBeInTheDocument();
     expect(screen.getAllByText("Priya").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("by Friday")).toBeInTheDocument();
-    expect(screen.getAllByText("Said by").length).toBeGreaterThanOrEqual(4);
-    expect(screen.getAllByText("Responsible").length).toBeGreaterThanOrEqual(4);
+    expect(screen.getAllByText(/^Said by/).length).toBeGreaterThanOrEqual(4);
+    expect(
+      screen.getAllByText(/^Responsible/).length,
+    ).toBeGreaterThanOrEqual(4);
     expect(screen.getAllByText("Not stated").length).toBeGreaterThan(0);
     expect(screen.getByText("What is the backup launch date?")).toBeInTheDocument();
     expect(
       screen.getByText(/It leaves time for the pricing review/),
     ).toBeInTheDocument();
+
+    for (const button of screen.getAllByRole("button", {
+      name: /^\d+ citations?$/,
+    })) {
+      fireEvent.click(button);
+    }
 
     expect(
       screen.getAllByText(/Let's go with October 14 for the launch./).length,
@@ -123,6 +174,30 @@ describe("meeting intelligence presentation", () => {
     expect(screen.getAllByText("00:12:30").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("2 citations")).toHaveLength(1);
     expect(screen.getAllByText("1 citation").length).toBeGreaterThan(0);
+  });
+
+  it("renders a compact dashboard row with all details and actions inline", () => {
+    render(<DashboardItemRow item={dashboardItem} />);
+
+    const details = screen.getByRole("group", { name: "Item details" });
+
+    expect(details).toHaveTextContent("Said by:Jordan");
+    expect(details).toHaveTextContent("Responsible:Jordan");
+    expect(details).toHaveTextContent("Due:next Tuesday");
+    expect(details).toHaveTextContent("Involved:Jordan, Priya");
+    expect(details).toHaveTextContent("2 citations");
+    expect(details).toHaveTextContent("TL;DR + transcript");
+    expect(
+      screen.getByRole("button", { name: /Remove urgent flag from item/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Related content/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Open conversation Launch planning/i }),
+    ).toHaveAttribute("href", "/threads/17");
+    expect(screen.getByText("Book the pricing review.")).toBeInTheDocument();
+    expect(screen.queryByText("Mark urgent")).not.toBeInTheDocument();
   });
 
   it("omits groups that have no entries", () => {

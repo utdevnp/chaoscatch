@@ -13,6 +13,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:backfill": "tsx scripts/backfill-ai.ts",
+    "db:threads": "tsx scripts/reconcile-threads.ts",
+    "db:knowledge": "tsx scripts/knowledge.ts",
+    "db:contradictions": "tsx scripts/contradictions.ts",
     "db:upgrade": "npm run db:migrate && npm run db:backfill"
   },
   "dependencies": {

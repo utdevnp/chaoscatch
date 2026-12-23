@@ -59,22 +59,12 @@ export function UrgencyToggle({
           urgent ? "Remove urgent flag from item" : "Mark item as urgent"
         }
         title={error ? "The urgency could not be updated." : undefined}
-        className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold leading-none transition-colors disabled:cursor-wait disabled:opacity-60 ${
+        className={`inline-flex min-h-6 items-center text-[11px] font-semibold leading-[18px] underline-offset-2 transition-colors disabled:cursor-wait disabled:opacity-60 ${
           urgent
-            ? "border-[#efd7c9] bg-[#f8ebe3] text-[#a14627]"
-            : "border-transparent text-muted hover:border-line hover:bg-white/50"
+            ? "text-[#a14627]"
+            : "text-muted hover:text-ink/80 hover:underline"
         }`}
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-3"
-          fill={urgent ? "currentColor" : "none"}
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path d="M5 3v18h2v-7h10l-2-3 2-3H7V3z" />
-        </svg>
         {urgent ? "Urgent" : "Mark urgent"}
       </button>
       {error ? (

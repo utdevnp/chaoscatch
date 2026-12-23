@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { io } from "next/cache";
 import { ItemGroupsView, hasAnyItems } from "@/components/item-groups";
+import { MeetingDateEditor } from "@/components/meeting-date-editor";
 import { DetailSkeleton } from "@/components/skeletons";
 import { RetryButton } from "@/components/retry-button";
 import { StatusBadge } from "@/components/status-badge";
@@ -11,7 +12,6 @@ import { categoryToneStyles } from "@/lib/categories/tone";
 import { getDb } from "@/lib/db/client";
 import {
   countLabel,
-  formatMeetingDateLabel,
   meetingTitle,
 } from "@/lib/format";
 import { parsePositiveInteger } from "@/lib/meetings/ids";
@@ -149,11 +149,9 @@ function FailedPanel({
 function TopicSection({
   index,
   topic,
-  meetingId,
 }: {
   index: number;
   topic: MeetingDetailView["topics"][number];
-  meetingId: number;
 }) {
   const tone = categoryToneStyles[topic.category.tone];
 
@@ -194,9 +192,8 @@ function TopicSection({
               <ItemGroupsView
                 groups={topic}
                 context={{
-                  meetingId,
-                  topicSlug: topic.slug,
-                  topicName: topic.name,
+                  threadId: topic.threadId,
+                  threadTitle: topic.threadTitle,
                   categoryName: topic.category.name,
                   categoryTone: topic.category.tone,
                 }}
@@ -225,10 +222,6 @@ async function MeetingScreen({ params }: PagePropsWithParams) {
   }
 
   const canRetry = isRetryEligible(meeting, new Date());
-  const date = formatMeetingDateLabel(
-    meeting.meetingDate,
-    meeting.createdAt,
-  );
   const decisionCount = meeting.topics.reduce(
     (total, topic) => total + topic.decisions.length,
     meeting.otherItems.decisions.length,
@@ -255,9 +248,12 @@ async function MeetingScreen({ params }: PagePropsWithParams) {
 
       <header className="mt-6">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-            {date}
-          </span>
+          <MeetingDateEditor
+            key={`${meeting.id}-${meeting.meetingDate ?? "undated"}`}
+            meetingId={meeting.id}
+            meetingDate={meeting.meetingDate}
+            createdAt={meeting.createdAt}
+          />
           <StatusBadge status={meeting.status} />
         </div>
         <h1 className="mt-3 max-w-4xl text-balance text-4xl font-semibold leading-[1.1] tracking-[-0.045em] text-ink sm:text-5xl">
@@ -296,7 +292,6 @@ async function MeetingScreen({ params }: PagePropsWithParams) {
                   key={topic.id}
                   index={index}
                   topic={topic}
-                  meetingId={meeting.id}
                 />
               ))}
               {hasAnyItems(meeting.otherItems) ? (
@@ -308,7 +303,10 @@ async function MeetingScreen({ params }: PagePropsWithParams) {
                     Other items
                   </h2>
                   <div className="mt-6">
-                    <ItemGroupsView groups={meeting.otherItems} />
+                    <ItemGroupsView
+                      groups={meeting.otherItems}
+                      showUnlinkedConversation
+                    />
                   </div>
                 </article>
               ) : null}

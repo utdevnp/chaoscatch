@@ -54,23 +54,25 @@ export function DashboardSkeleton() {
         <Bone className="h-4 w-64" />
         <Bone className="h-3 w-40" />
       </div>
-      <div className="mt-5 grid gap-4 md:grid-cols-2">
-        {[0, 1, 2, 3].map((item) => (
+      <div className="mt-5 divide-y divide-line/75 overflow-hidden rounded-2xl border border-line bg-surface">
+        {[0, 1, 2, 3, 4].map((item) => (
           <div
             key={item}
-            className="rounded-2xl border border-line bg-surface p-5"
+            className="px-4 py-3 sm:px-[18px]"
           >
-            <div className="flex items-center gap-2">
-              <Bone className="h-5 w-16" />
-              <Bone className="h-5 w-24" />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Bone className="h-5 w-16" />
+                <Bone className="h-5 w-24" />
+              </div>
+              <Bone className="h-3 w-52 max-w-full" />
             </div>
-            <Bone className="mt-4 h-4 w-full" />
-            <Bone className="mt-2 h-4 w-2/3" />
-            <div className="mt-5 grid grid-cols-2 gap-4">
-              <Bone className="h-8 w-full" />
-              <Bone className="h-8 w-full" />
-              <Bone className="h-8 w-2/3" />
-              <Bone className="h-8 w-3/4" />
+            <Bone className="mt-2.5 h-4 w-full max-w-3xl" />
+            <div className="mt-2.5 flex flex-wrap gap-x-2 gap-y-2">
+              <Bone className="h-3 w-28" />
+              <Bone className="h-3 w-36" />
+              <Bone className="h-3 w-24" />
+              <Bone className="h-3 w-32" />
             </div>
           </div>
         ))}
